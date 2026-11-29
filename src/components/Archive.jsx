@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { fmt, Card, SectionTitle, Input, REVENUE_YEAR_START } from '../ui.jsx'
+import { manualPlanIncome } from '../planIncome.js'
 
 const weekDf  = new Intl.DateTimeFormat('uk', { day:'numeric', month:'short' })
 const monthDf = new Intl.DateTimeFormat('uk', { month:'long', year:'numeric' })
@@ -55,7 +56,8 @@ export default function Archive({ data, bankTransactions = [] }) {
   const [rangeFrom, setRangeFrom] = useState('')
   const [rangeTo, setRangeTo] = useState('')
 
-  const bankIncome = useMemo(() => bankTransactions.filter(t => t.type === 'income'), [bankTransactions])
+  // банк + ручні доходи «Туристичні групи» (як у плані на головній)
+  const bankIncome = useMemo(() => [...bankTransactions.filter(t => t.type === 'income'), ...manualPlanIncome(data.transactions)], [bankTransactions, data.transactions])
 
   // ── Денна історія (останні 30 днів) ──────────────────────────
   const dayRows = useMemo(() => {
