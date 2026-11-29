@@ -1,5 +1,6 @@
 import {useFinance} from '../finance/Finance'
 import {ownIncome,hotelDebts} from '../finance/splits.mjs'
+import { manualPlanIncome } from '../planIncome.js'
 import { useState } from 'react'
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, PieChart, Pie, Cell } from 'recharts'
 import { fmt, fmtK, daysUntil, CATEGORIES, CAT_COLORS, Card, SectionTitle, StatCard, Btn, Input, REVENUE_YEAR_START } from '../ui.jsx'
@@ -152,7 +153,8 @@ export default function Dashboard({ data, save, bankTransactions = [] }) {
   // Виручка (брудний потік) — усі надходження з банку, без потреби категоризації
   // Порівнюємо за локальним часом (той самий eталон, що й для тижня/місяця/року),
   // щоб не втратити транзакції біля півночі через розбіжність UTC/локальний час
-  const bankIncome = (finance?.bank||bankTransactions).filter(t => t.type === 'income')
+  // + ручні доходи «Туристичні групи» (готівка / інша картка) — див. planIncome.js
+  const bankIncome = [...(finance?.bank||bankTransactions).filter(t => t.type === 'income'), ...manualPlanIncome(data.transactions)]
   const inPeriodBank = (t, from) => t.date && new Date(t.date) >= from
 
   const todayRevenue = bankIncome.filter(t => inPeriodBank(t, dayStart)).reduce((s, t) => s + ownIncome(t,splits), 0)
