@@ -2,6 +2,8 @@ import { useState, useMemo } from 'react'
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import { fmt, Card, SectionTitle, Input, REVENUE_YEAR_START } from '../ui.jsx'
 import { manualPlanIncome } from '../planIncome.js'
+import { useFinance } from '../finance/Finance'
+import { ownIncome } from '../finance/splits.mjs'
 
 const weekDf  = new Intl.DateTimeFormat('uk', { day:'numeric', month:'short' })
 const monthDf = new Intl.DateTimeFormat('uk', { month:'long', year:'numeric' })
@@ -57,6 +59,8 @@ export default function Archive({ data, bankTransactions = [] }) {
   const [rangeTo, setRangeTo] = useState('')
 
   // банк + ручні доходи «Туристичні групи» (як у плані на головній)
+  // Виручка = ваша частка: без частки готелю з розділених платежів (як у колах плану на головній)
+  const splits = useFinance()?.state?.splits || []
   const bankIncome = useMemo(() => [...bankTransactions.filter(t => t.type === 'income'), ...manualPlanIncome(data.transactions)], [bankTransactions, data.transactions])
 
   // ── Денна історія (останні 30 днів) ──────────────────────────
@@ -69,7 +73,7 @@ export default function Archive({ data, bankTransactions = [] }) {
       const end = new Date(start); end.setDate(end.getDate() + 1)
       const revenue = bankIncome
         .filter(t => { const d = new Date(t.date); return d >= start && d < end })
-        .reduce((s, t) => s + Number(t.amount), 0)
+        .reduce((s, t) => s + ownIncome(t, splits), 0)
       rows.push({
         key: start.toISOString(),
         label: weekDf.format(start),
@@ -78,7 +82,7 @@ export default function Archive({ data, bankTransactions = [] }) {
       })
     }
     return rows
-  }, [bankIncome])
+  }, [bankIncome, splits])
 
   // ── Тижнева історія (з травня 2026) ──────────────────────────
   const weekRows = useMemo(() => {
@@ -90,7 +94,7 @@ export default function Archive({ data, bankTransactions = [] }) {
       const end = new Date(cursor); end.setDate(end.getDate() + 7) // ексклюзивно
       const revenue = bankIncome
         .filter(t => { const d = new Date(t.date); return d >= start && d < end })
-        .reduce((s, t) => s + Number(t.amount), 0)
+        .reduce((s, t) => s + ownIncome(t, splits), 0)
       const endIncl = new Date(end); endIncl.setDate(endIncl.getDate() - 1)
       rows.push({
         key: start.toISOString(),
@@ -101,7 +105,7 @@ export default function Archive({ data, bankTransactions = [] }) {
       cursor.setDate(cursor.getDate() + 7)
     }
     return rows.reverse()
-  }, [bankIncome])
+  }, [bankIncome, splits])
 
   // ── Місячна історія (з травня 2026) ──────────────────────────
   const monthRows = useMemo(() => {
@@ -113,7 +117,7 @@ export default function Archive({ data, bankTransactions = [] }) {
       const end = new Date(y, m + 1, 1)
       const revenue = bankIncome
         .filter(t => { const d = new Date(t.date); return d >= start && d < end })
-        .reduce((s, t) => s + Number(t.amount), 0)
+        .reduce((s, t) => s + ownIncome(t, splits), 0)
       rows.push({
         key: `${y}-${m}`,
         label: monthDf.format(start),
@@ -123,11 +127,11 @@ export default function Archive({ data, bankTransactions = [] }) {
       m++; if (m > 11) { m = 0; y++ }
     }
     return rows.reverse()
-  }, [bankIncome])
+  }, [bankIncome, splits])
 
   const yearRevenue = useMemo(
-    () => bankIncome.filter(t => new Date(t.date) >= REVENUE_YEAR_START).reduce((s, t) => s + Number(t.amount), 0),
-    [bankIncome]
+    () => bankIncome.filter(t => new Date(t.date) >= REVENUE_YEAR_START).reduce((s, t) => s + ownIncome(t, splits), 0),
+    [bankIncome, splits]
   )
 
   // ── Довільний період ──────────────────────────────────────────
@@ -138,11 +142,11 @@ export default function Archive({ data, bankTransactions = [] }) {
     if (end < start) return null
     const revenue = bankIncome
       .filter(t => { const d = new Date(t.date); return d >= start && d <= end })
-      .reduce((s, t) => s + Number(t.amount), 0)
+      .reduce((s, t) => s + ownIncome(t, splits), 0)
     const days = Math.round((end - start) / 86400000) + 1
     const target = (data.goals?.day || 0) * days
     return { revenue, days, target }
-  }, [rangeFrom, rangeTo, bankIncome, data.goals])
+  }, [rangeFrom, rangeTo, bankIncome, splits, data.goals])
 
   const sortedDays = Object.values(snapshots).sort((a,b) => a.date.localeCompare(b.date))
 
